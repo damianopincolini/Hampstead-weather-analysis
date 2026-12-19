@@ -3,15 +3,14 @@ project:
   output-dir: outputs/reports/_book
 
 book:
-  title: "..."                    # to be adjusted
-  subtitle: "..."                 # to be adjusted
+  title: "What's the weather like in Hampstead?"
+  subtitle: "Weather time series with Python"        
   author: "Damiano Pincolini"
   date: last-modified
   chapters:
-    - index.qmd                   # to be adjusted
-    - 01_intro_data_check.qmd     # to be adjusted
-    - 02_eda.qmd                  # to be adjusted
-    - 03_modeling.qmd             # to be adjusted
+    - index.qmd                   
+    - notebooks/01_data_loading.qmd     
+    - notebooks/02_EDA.qmd                  
 
 format:
   html:
@@ -47,6 +46,7 @@ format:
         \usepackage{booktabs}
         \usepackage{array}
         \usepackage{pdflscape}
+        \AtBeginDocument{\setlength{\LTleft}{0pt}\setlength{\LTright}{\fill}}
 
 execute:
   echo: true           
