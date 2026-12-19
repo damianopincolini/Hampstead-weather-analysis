@@ -2,7 +2,7 @@
 #
 # --- SCRIPT: data_describe.py ---
 #
-# GOAL: Create a function to import csv from a specific path
+# GOAL: Create a function to count values and null values
 #
 # INPUT: data_origin
 #
