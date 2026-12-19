@@ -1,0 +1,24 @@
+---
+title: PREFACE
+jupyter: python3
+---
+
+
+## Project overview
+Time series analysis of weather parameters in a specific place (Hampstead).
+
+## This notebook
+- Data ingestion and quality checks.\
+- Feature engineering (date/time extraction, binning).\
+- Business validation rules.\
+- Train/test split.\
+- Explorative Data Analysis.\
+
+## Key challenge
+The main purpose of this project is to integrate in the pipeline a real-time data ingestion from an online source (open-meteo), by gathering data via database (supabase) and then automatically feeding and updating the dataset, thus avoiding any manual activity.\
+Rather than focusing on predictive modeling, this project treats automated data ingestion as its core engineering pillar. A reliable connection between Open-Meteo and Supabase, paired with structured validation, ensures the dataset evolves consistently without manual intervention.
+
+## Lessons learned
+The main takeaway is that any data project or product should be designed as early as possible to be repeatable in production.\
+In this project, the idea behind connecting Open-Meteo and Supabase in Python is precisely that making data ingestion automatic, consistent, and easy to maintain is what anchors the work to real-world needs.
+
