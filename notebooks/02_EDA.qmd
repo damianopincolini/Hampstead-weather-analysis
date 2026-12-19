@@ -1,0 +1,244 @@
+---
+title: "EDA"
+jupyter: python3
+---
+
+## Preliminary settings
+
+### Library loading
+
+
+The following libraries will be used in this part: \
+1) For data manipulation, polars, polars.selectors and pandas.\
+2) For data analysis, skimpy (skim), numpy and scipy.stats.\
+3) For data visualization, plotnine and great_tables.\
+
+```{python}
+#| label: Setup & configuration
+#| include: false
+
+import sys
+from pathlib import Path
+
+# Identify current working directory and set path to the project root folder
+current_path = Path.cwd()
+if current_path.name == "notebooks":
+    root_path = current_path.parent
+else:
+    root_path = current_path
+
+# Append project root directory to system path for custom module loading
+if str(root_path) not in sys.path:
+    sys.path.append(str(root_path))
+
+# Load project configuration paths
+from scripts.local_config import paths
+
+```
+
+
+```{python}
+#| label: library-loading
+#| include: false
+
+# os, Path have already been loaded in the setup script
+
+# Data manipulation
+import polars as pl
+import polars.selectors as cs
+import pandas as pd # Required for ydata_profiling conversion
+from numba import int16
+
+# Analysis tools
+from skimpy import skim
+import numpy as np
+from scipy.stats import mannwhitneyu
+
+# Time-series analysis
+import statsmodels.api as sm
+from statsmodels.tsa.seasonal import STL
+from statsmodels.tsa.stattools import acf, pacf, adfuller
+from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
+
+# Data viz
+from plotnine import *
+from great_tables import GT, style, loc
+
+# Note that plotnine is imported using a wildcard (*), which is the standard convention
+# recommended by the library itself. This approach loads all ggplot2-style
+# functions (ggplot, aes, geom_*, theme, labs...) directly into the namespace,
+# mirroring the experience of library(ggplot2) in R.
+
+
+```
+
+### Data loading
+
+The only dataset to load to fed EDA is data_train_eda, the dataset that comes from the feature engineering applied to raw train set.
+
+```{python}
+#| label: data_loading
+#| include: false
+
+data_train_eda = (
+    pl.read_parquet(
+        paths["processed_data_dir"] / "data_train_eda.parquet"
+    )
+)
+
+```
+
+
+## Comprehensive data overview
+
+The aim is:\
+1. checking the time grid and see if the effective extention of time series has a regular pace without any "holes";\
+2. analysing the limits of the time series and check it's consistant with data split previously executed;\
+3. computing some statistics on weather features included in the dataset.\
+
+
+```{python}
+#| label: lag control
+#| echo: false
+
+data_train_eda_grid_check = (
+    data_train_eda
+    .with_columns(
+        time_diff = pl.col("time").diff(n = 1)
+    )
+    .group_by("time_diff")
+    .agg(pl.len().alias("diff_time_count"))
+)
+
+```
+
+The pace between every row (datestamp) is regular and lasts one hour. No issue from this point of view.
+
+Note that, after a first reading of data_train_eda a change has been brought to feature engineering step (in chapter 1) in order to de-select forecast data and keep only real data. The choice is not considering forecast data provided by API source, since they are of a different nature than real data. 
+
+## Visual time series overview
+
+### Univariate analysis and trend behaviour
+
+```{python}
+#| label: univariate_analysis_
+#| echo: false
+
+%matplotlib inline
+
+from scripts.eda_univar_plot import plot_univar
+
+weather_cols_to_plot = [
+    "temperature_2m",
+    "relative_humidity_2m",
+    "precipitation",
+    "wind_speed_10m",
+    "wind_direction_10m"
+]
+
+for col_name in weather_cols_to_plot:
+    p = plot_univar(data_train_eda, col_name)
+    p.show()
+
+```
+
+The series covered from roughly half october to half november show a descrese of temperature a slight increase in humidity, only few days of precipitations without a recognisable trend an almost stable wind speed that used to be a bit higher during the first days of the time series.\
+Due to the purpose of this project, no relevance is associated to wind direction to which no attention has thus to be paid.
+
+```{python}
+#| label: EDA train set statistics
+#| echo: false
+
+from scripts.eda_data_describe import eda_data_describe
+
+eda_data_describe(data_train_eda)
+
+```
+
+It's worth noting that variation coefficent is pretty high only for precipitation (2.88): this is consistent with a variable that is not, by its nature, constant, due to the alternation between quite long periods of dry periods and occasional rainy spells.
+
+### Decompositon: seasonality, cycles and remainders
+
+```{python}
+#| label: temperature seasonality
+#| echo: false
+
+hourly_temp = (
+    data_train_eda
+    .group_by(pl.col("hour"))
+    .agg(
+        mean_temp = pl.col("temperature_2m").mean(),
+        q1_temp = pl.col("temperature_2m").quantile(0.25),
+        q3_temp = pl.col("temperature_2m").quantile(0.75),
+    )
+    .sort(pl.col("hour"))
+)
+
+plot_hourly_seasonality = (
+    ggplot(hourly_temp, aes(x = "hour"))
+    + geom_ribbon(
+        aes(ymin = "q1_temp", ymax = "q3_temp"),
+        alpha = 0.2
+        )
+    + geom_line(aes(y = "mean_temp"))
+    + geom_point(aes(y = "mean_temp"))
+    + labs(
+        title="Hourly profile — temperature_2m",
+        subtitle="Mean and IQR (25%–75%) per hour",
+        x="Hour",
+        y="Temperature (°C)"
+        )
+    + theme_minimal()
+)
+
+plot_hourly_seasonality.show()
+
+```
+
+On a hourly base, the seasonality is quite predictable: from 3 to 5 am there are coldest temperatures, while around 3 pm we can see the highest temperatures. 
+Due to the brief observed period, it seems quite hard to detect any cycle or remainder.
+
+
+### Autocorrelation (ACF, PACF)
+
+```{python}
+#| label: ACF, PACF
+#| echo: False
+
+from scripts.eda_ACF import ACF_plot
+
+ACF_plot(
+    df = data_train_eda,
+    time_col = "time",
+    feature_col = "temperature_2m",
+    nlags = 48
+    )
+
+```
+
+As expected, ACF shows no white noise since a clear correlation is present. There is a slow but steady decrease of correlation measured by ACF that is typical of a weather dimension such as temperature. The shorter the lag, the higher the correlation.
+Looking at PACF values it's pretty clear how the previous hour's value is significantly correlated to every current value, since a part from few other lags, most of correlation's values are included between the white noise thresholds.  
+
+## Multivariate analysis
+
+```{python}
+#| label: correlations
+#| echo: false
+
+from scripts.eda_multivariate_correlation import correlation
+
+correlation(
+    df =  data_train_eda,
+    features = [
+        "temperature_2m",
+        "relative_humidity_2m",
+        "precipitation",
+        "wind_speed_10m",
+        "wind_direction_10m"
+        ]
+    )
+
+```
+
+No particular differences are shown by the two correlation values. There are no particular differences in the insights they provide. Absolute values are pretty low (the highest is a 0.40 for spearman against a 0.28 for pearson between humidity and precipitation).
+

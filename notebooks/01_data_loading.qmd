@@ -3,10 +3,14 @@ title: "DATA PREPARATION"
 jupyter: python3
 ---
 
-## Preliminary s
-ettings 
+## Preliminary settings 
 
 ### Library loading
+
+The main libraries used in this chapter are:\
+1) For data manipulation, polars, polars.selectors and pandas.\
+2) For data analysis, skimpy (skim) and numpy.\
+3) For showing tables, great_tables.\
 
 ```{python}
 #| label: Setup & configuration
@@ -27,7 +31,7 @@ if str(root_path) not in sys.path:
     sys.path.append(str(root_path))
 
 # Load project configuration paths
-from scripts.project_config import paths
+from scripts.local_config import paths
 
 ```
 
@@ -36,7 +40,7 @@ from scripts.project_config import paths
 #| include: false
 
 # Data ingestion script for direct Supabase PostgreSQL connection
-from scripts.project_config import paths
+from scripts.local_config import paths
 from scripts.data_ingestion import dataset_import
 
 # Data manipulation libraries
@@ -62,8 +66,8 @@ from IPython.display import display
 
 # File saving utilities
 from scripts.intermediate_files import (
-    save_train_test_eda_datasets,
-    save_train_test_modeling_datasets
+    save_eda_dataset,
+    save_modeling_datasets
 )
 
 ```
@@ -74,16 +78,16 @@ from scripts.intermediate_files import (
 ### Loading and overview
 
 The dataset has a pretty simple structure:
-id;
-time which exposes the date and time to which data are referred to (as a real data or as a forecast);
-location, a string type which only reports Hampstead since this analysis is focused on this and only place;
-five columns (number data type) containg weather parameters (temperature, relative humidity, precipatiation, wind speed and wind direction);
-created_at: a datetime type column indicating the moment data were created.
+id;\
+time which exposes the date and time to which data are referred to (as a real data or as a forecast);\
+location, a string type which only reports Hampstead since this analysis is focused on this and only place;\
+five columns (number data type) containg weather parameters (temperature, relative humidity, precipitation, wind speed and wind direction);\
+created_at: a datetime type column indicating the moment data were created.\
 
 
 ```{python}
 #| label: data_ingestion
-#| eval: true
+#| include: false
 
 # Import dataset from Supabase using the ingestion function
 data_origin = dataset_import()
@@ -136,11 +140,19 @@ create_quality_report(
     )
 ```
 
-Data profiling analysis is based on 312 (on november 2026 the first) and there is one specific insight to highlight: precipitation shows 299 zero value over 312 total observations.
+Data profiling analysis is based on 312 (on november 2026 the first) and there is one specific insight to highlight: precipitation shows 299 zero value over 312 total observations.\
 There are no missing values.
 
 
 ### Data splitting
+
+At this very early stage of the project, raw data (data from Open-Meteo or, transponsed into business life, from IT) must be splitted in order to get the train data set to manipulate (data wrangling) and, after that, to use during EDA.
+raw_data_train could potentially be used during training session (based on effective data from IT), while eda_data_train is the result of data wrangling (based on domain knowledge) and serves the purpose of getting some insight to use during modeling step.\
+
+Even if in this project modeling won't be executed, the rationale behind this approach remains solid and must be kept as a constant practice.\
+Finally, since the dataset is a time series, data splitting has to follow this specific flow:\
+1. set and check a proper chronological order in the data_origin rows,\
+2. split raw dataset into raw train set and raw test set.
 
 ```{python}
 #| label: data_split
@@ -161,20 +173,25 @@ raw_data_train, raw_data_test = (
 
 ### Data wrangling and validation
 
-Next step is focused only on the train test obtained from raw data and it's aimed to create the dataset to be used during EDA: it's based on the train set (to avoid any kind of data leakage) and introduces stateless changes based on konwldge domain.
-Test set is non supposed to be affected by this manipulation.
-Domain knowledge advices to "improve" train set by taking the following steps:
-1. cancel "id", "location" and "created_at" columns since they are useless;
-2. create a "day" and an "hour" column that split datetime column content;
-3. create a boolean column that states if weather values for each single row are real or forecast.
-Note that data wrangling is immediately followed by data validation (using Pandera) so as to have a rapid and immediate feedback about data quality.
-The quality "contract" is based on the following rules:
-1. "temperature_2m": datatype Float64, values between -40.0 and 50.0 and accept null values if present.
-2. "relative_humidity_2m": datatype Float64, values between 0.0 and 100.0 and accept null values if present.
-3. "precipitation": datatype Float64, values greater or equal to 0.0 and accept null values if present.
-4. "value_origin": datatype String and value accepted "real" and "forecast".
-5. "date": datatype Date.
+Once raw data has been split, next step is to wrangle the train set so as to create the dataset to base EDA upon.\ 
+This choice ensure to avoid any kind of data leakage since it introduces only stateless changes (not dependant from any target variable) based on knowledge domain.\
+At this stage, test set is not supposed to be wrangled.\
+Domain knowledge advices to "improve" train set by taking the following steps:\
+1. cancel "id", "location" and "created_at" columns since they are useless;\
+2. create a "day" and an "hour" column that split datetime column content;\
+3. create a column that states if weather values for each single row are real or forecast.\
 
+Note that data wrangling is immediately followed by data validation (via Pandera) so as to have a rapid and immediate feedback about data quality.\
+The quality "contract" is based on the following rules:
+1. "temperature_2m": datatype Float64, values between -40.0 and 50.0 and accept null values if present.\
+2. "relative_humidity_2m": datatype Float64, values between 0.0 and 100.0 and accept null values if present.\
+3. "precipitation": datatype Float64, values greater or equal to 0.0 and accept null values if present.\
+4. "value_origin": datatype String and value accepted "real" and "forecast".\
+5. "date": datatype Date.\
+6. filter only real values in order to study time series only regarding to effective weather data avoiding any kind of forecast.
+
+Keeping ingestion automated is only useful if data quality stays predictable as new records arrive.\
+Combining schema checks with domain rules and isolating real observations from forecast values—prevents subtle shifts or invalid entries from distorting downstream exploration.
 
 ```{python}
 #| label: data_wrangling
@@ -185,7 +202,7 @@ EDA_data_train = feature_engineering(raw_data_train)
 ```
 
 
-### Data glimpse
+After data wrangling, data types are consistant with both previous existing columns and with what expected for new columns.
 
 ```{python}
 #| label: post-wrangling EDA_data_train glimpse

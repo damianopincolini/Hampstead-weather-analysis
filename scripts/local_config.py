@@ -1,6 +1,6 @@
 ###################################################################
 #
-# --- SCRIPT: project_config.py ---
+# --- SCRIPT: local_config.py ---
 #
 # GOAL: Set core project paths, global Polars configurations, 
 #       and database connection settings.

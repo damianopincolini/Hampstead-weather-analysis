@@ -16,12 +16,16 @@
 #
 ###################################################################
 
-
+from pathlib import Path
 import pandas as pd
-from data_profiling import ProfileReport
+import polars as pl
+from ydata_profiling import ProfileReport
 
 
-def create_quality_report(df_polars, output_path):
+def create_quality_report(
+    df_polars: pl.DataFrame,
+    output_path: Path
+    ):
     """
     Convert a Polars DataFrame to Pandas and generate a YData Profiling
     HTML report.
