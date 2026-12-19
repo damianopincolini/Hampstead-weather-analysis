@@ -56,6 +56,9 @@ def feature_engineering (df_polars: pl.DataFrame):
             .otherwise(pl.lit("forecast"))
             .alias("value_origin")
         )
+        .filter(
+            pl.col("value_origin") == "real"
+        )
         # cancelling useless columns
         .drop(
             [
