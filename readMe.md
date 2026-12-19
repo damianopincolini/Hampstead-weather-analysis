@@ -1,15 +1,17 @@
 # 1. Introduction
+This project implements an automated data ingestion pipeline connected to **Open-Meteo**, continuously feeding a **Supabase** database that serves as the foundation for time-series analysis and reporting.
 
-[Provide a brief description of the analysis object, domain context, and the primary data sources used.]
+# 2. Project Goal
+Ingest real-time hourly weather observations for Hampstead (London), maintain an incremental time series, and run a focused exploratory analysis.
 
-## 1.1. Project Goal
-[Define the main objective of the project, the expected deliverables, and the target performance or business impact.]
+# 3. Problem Definition and Challenges
+* Connecting reliably to an external data provider.
+* Handling a recurring flow of incoming records that grows the dataset over time.
+* Validating and exploring the resulting time series (including separating real observations from forecasts).
+* Out of scope: no predictive modeling is implemented in this version.
 
-## 1.2. Problem Definition and Challenges
-[Detail the machine learning task: target variable nature, class distribution (frequent/infrequent data), data quality issues, encoding requirements, and any specific analytical challenges.]
-
-## 1.3. Contextual Background
-[Explain why this topic is relevant, interesting, or critical from a technical, scientific, or operational perspective.]
+# 4. Contextual Background
+The main goal of this project is to understand what can happen in "real life" when data are not taken from a spreadsheet to download once from any site, but from a dtabase that is constantly fed by every-day transaction/information.
 
 The data source is Open-Meteo (https://open-meteo.com/en/docs) which is an open-source API (application programming interface) highly reliable designed to provide with weather forecast and weather time series.
 Open-Meteo is well suited to these kind of data engineering e MLOps projects since:
